@@ -1367,7 +1367,7 @@ a.btn:hover {
   border: 1px solid var(--c-line);
   background: var(--c-elevated);
   opacity: 0.85; /* light dim only: inactive text stays above 4.5:1 (F31) */
-  transition: opacity var(--t-fast) ease; /* the orbs are the showpiece now (F30): a plain fade only */
+  transition: opacity var(--t-fast) ease; /* the map is the showpiece now (F30): a plain fade only */
 }
 
 .step-card.is-active {
@@ -1718,9 +1718,9 @@ a.btn:hover {
   }
 }
 
-/* ================= Plan 3: orb hero, About us, footer, cookie pop-up ================= */
+/* ================= Plan 3: map hero, About us, footer, cookie notice ================= */
 
-/* ---------- Hero: text left, orbs right from 900 px; a 240 px band under the buttons below ---------- */
+/* ---------- Hero: text left, map right from 900 px; a 240 px band under the buttons below ---------- */
 
 .hero__inner {
   grid-template-columns: 1fr;
@@ -1741,7 +1741,6 @@ a.btn:hover {
   width: 100%;
   height: 240px;
   min-width: 0;
-  touch-action: pan-y; /* a finger drag pushes the orbs, the page still scrolls (F29) */
 }
 
 @media (min-width: 900px) {
@@ -1754,36 +1753,21 @@ a.btn:hover {
   }
 }
 
-.orbs {
+.dot-map {
   position: absolute;
   inset: 0;
-}
-
-.orbs__canvas {
-  display: block;
   width: 100%;
   height: 100%;
-  pointer-events: none;
+  pointer-events: none; /* the hero listens, so buttons and links stay clickable */
 }
 
-.hero-wave {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 50%;
-  width: 100%;
-  height: 40%;
-  transform: translateY(-50%);
-  fill: none;
-  stroke: var(--c-oxblood);
-  stroke-width: 1.4;
-  stroke-linecap: round;
-  opacity: 0.22;
-  pointer-events: none;
+.hero {
+  position: relative;
+  touch-action: pan-y pinch-zoom; /* a finger pushes the dots, the page still scrolls */
 }
 
-[data-theme="dark"] .hero-wave {
-  opacity: 0.3;
+.hero__inner {
+  position: relative;
 }
 
 /* ---------- About us: story and three facts, no cards ---------- */
@@ -1897,141 +1881,29 @@ a.btn:hover {
   color: var(--c-text);
 }
 
-/* ---------- Cookie pop-up: small glass card, bottom left, non-modal ---------- */
+/* ---------- Cookie notice: one solid line above the top bar, covers nothing ---------- */
 
 .cookie {
-  position: fixed;
-  left: var(--s-4);
-  bottom: var(--s-4);
-  z-index: 30; /* above content, below the top bar's layer is irrelevant: it sits at the bottom */
-  width: min(360px, calc(100vw - 2 * var(--s-4)));
-  max-height: calc(100svh - var(--bar-h) - 2 * var(--s-4)); /* never covers the top bar or Sign in */
-  overflow-y: auto;
-  padding: var(--s-4);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow-float);
-  display: grid;
-  gap: var(--s-3);
-  color: var(--c-ink);
-  animation: cookie-in 200ms var(--ease-out);
-}
-
-.cookie--plain {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--s-2) var(--s-4);
+  padding: var(--s-2) var(--s-4);
   background: var(--c-elevated);
-  border: 1px solid var(--c-line-strong);
-}
-
-@keyframes cookie-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-}
-
-.cookie__title {
-  font-size: var(--fs-body);
-}
-
-.cookie__title:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  border-bottom: 1px solid var(--c-line-strong);
+  position: relative;
+  z-index: 21; /* above the hero, which slides up behind the glass bar */
 }
 
 .cookie__text {
   font-size: var(--fs-small);
-  color: var(--c-text);
-}
-
-.cookie__list {
-  list-style: none;
-  padding: 0;
-  margin: 0;
-  display: grid;
-  gap: var(--s-3);
-  border-top: 1px solid var(--c-line);
-  padding-top: var(--s-3);
-}
-
-.cookie__row {
-  display: grid;
-  grid-template-columns: 1fr auto;
-  gap: var(--s-3);
-  align-items: start;
-}
-
-.cookie__label {
-  font-size: var(--fs-small);
-  font-weight: var(--fw-medium);
-}
-
-.cookie__body {
-  font-size: var(--fs-caption);
-  color: var(--c-muted);
-}
-
-.cookie__actions {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--s-2);
+  color: var(--c-ink);
 }
 
 .cookie__btn {
-  min-height: 40px;
-  padding: 0 var(--s-3);
-}
-
-.cookie__btn--wide,
-.cookie__actions .btn--quiet {
-  grid-column: 1 / -1;
-}
-
-/* Switch: a real checkbox with role="switch", styled. Focus ring stays (F23). */
-.switch {
-  appearance: none;
-  -webkit-appearance: none;
-  position: relative;
-  width: 40px;
-  height: 24px;
-  margin: 0;
-  border-radius: var(--radius-pill);
-  background: var(--c-rule);
-  border: 1px solid var(--c-line-strong);
-  cursor: pointer;
-  transition: background-color var(--t-fast) ease;
   flex: none;
-}
-
-.switch::after {
-  content: "";
-  position: absolute;
-  top: 2px;
-  left: 2px;
-  width: 18px;
-  height: 18px;
-  border-radius: 50%;
-  background: var(--c-elevated);
-  box-shadow: 0 1px 2px oklch(0% 0 0 / 0.25);
-  transition: transform var(--t-fast) var(--ease-out);
-}
-
-.switch:checked {
-  background: var(--c-navy);
-  border-color: transparent;
-}
-
-.switch:checked::after {
-  transform: translateX(16px);
-  background: var(--c-on-navy);
-}
-
-.switch:disabled {
-  cursor: not-allowed;
-  opacity: 0.7;
-}
-
-.switch:focus-visible {
-  outline: none;
-  box-shadow: var(--focus-ring);
+  min-height: 40px;
+  padding: 0 var(--s-4);
 }
 
 /* Never wider than the screen (F18): grid children may shrink below their content width. */
@@ -2088,3 +1960,9 @@ a.btn:hover {
 .notes-list li + li { margin-top: 4px; }
 .stat--alert { border-color: var(--c-oxblood); }
 .stat--alert .stat__value { color: var(--c-oxblood); }
+
+/* Compliance and security pages */
+.check-panel { display: grid; gap: var(--s-4); grid-template-columns: minmax(0, 1fr); }
+.waiting { list-style: none; margin: 0; padding: 0; }
+.mono { font-family: ui-monospace, Consolas, monospace; font-size: var(--fs-caption); }
+.cell-long { min-width: 16rem; }

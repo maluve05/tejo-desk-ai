@@ -23,6 +23,7 @@ from .auth import (
     get_current_user,
     require_roles,
 )
+from .briefing import Briefing
 from .compliance_engine import run_full_radar
 from .earnings import EarningsNotes
 from .inbox import Inbox, InboxError
@@ -163,6 +164,7 @@ def create_app() -> FastAPI:
             require_roles=require_roles,
             limits=LimitsService(engine.store, engine.equibles),
             earnings=EarningsNotes(engine.store, engine.equibles),
+            briefing=Briefing(engine.store, engine.equibles),
             on_handoff=engine.mark_latest_bot_message_handed_off,
         )
     )

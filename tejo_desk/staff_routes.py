@@ -1,4 +1,4 @@
-"""Web routes for staff: the inbox, fund limits and earnings notes.
+"""Web routes for staff: the inbox, fund limits, earnings notes and the briefing.
 
 Also the client's "Ask my adviser" button.
 
@@ -12,11 +12,12 @@ import json
 from collections.abc import Callable
 from typing import Any
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, HTTPException, Request
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import JSONResponse
 
 from .auth import UserSession
+from .briefing import Briefing
 from .earnings import EarningsNotes
 from .inbox import Inbox, InboxError
 from .limits import LimitsService
@@ -31,11 +32,12 @@ def build_staff_router(
     require_roles: Callable[..., Callable[..., UserSession]],
     limits: LimitsService | None = None,
     earnings: EarningsNotes | None = None,
+    briefing: Briefing | None = None,
     on_handoff: Callable[[str], None] | None = None,
 ) -> APIRouter:
     """Make the router. Fails straight away if there is no working login check.
 
-    Without `limits` or `earnings`, those routes do not exist.
+    Without `limits`, `earnings` or `briefing`, those routes do not exist.
     """
     staff = _login_check(require_roles, "adviser", "partner")
     client = _login_check(require_roles, "client")
@@ -57,7 +59,8 @@ def build_staff_router(
 
     @router.post("/api/staff/inbox/{item_id}/approve")
     async def approve(
-        item_id: str, request: Request, user: UserSession = Depends(staff)
+        item_id: str, request: Request, user: UserSession = Depends(staff),
+        _: None = Depends(needs_csrf_header)
     ) -> JSONResponse:
         """Show the reply in the client's chat. Nothing reaches a client without this."""
         text = await _text_from(request)
@@ -65,7 +68,8 @@ def build_staff_router(
 
     @router.post("/api/client/handoff")
     async def ask_my_adviser(
-        request: Request, user: UserSession = Depends(client)
+        request: Request, user: UserSession = Depends(client),
+        _: None = Depends(needs_csrf_header)
     ) -> JSONResponse:
         """The "Ask my adviser" button, for messages the keyword rules do not catch."""
         text = await _text_from(request)
@@ -89,7 +93,8 @@ def build_staff_router(
 
         @router.post("/api/analyst/earnings-note")
         async def earnings_note(
-            request: Request, user: UserSession = Depends(analysts)
+            request: Request, user: UserSession = Depends(analysts),
+            _: None = Depends(needs_csrf_header)
         ) -> JSONResponse:
             """Draft a note on a company's latest call. This can take up to a minute."""
             company = await _text_from(request, "equibles_id")
@@ -98,11 +103,21 @@ def build_staff_router(
 
         @router.post("/api/analyst/earnings-note/{note_id}/approve")
         async def approve_note(
-            note_id: str, request: Request, user: UserSession = Depends(analysts)
+            note_id: str, request: Request, user: UserSession = Depends(analysts),
+            _: None = Depends(needs_csrf_header)
         ) -> JSONResponse:
             """Approve the final text. Records who did it and when."""
             text = await _text_from(request)
             return _answer(lambda: earnings.approve(user, note_id, text))
+
+    if briefing is not None:
+
+        @router.get("/api/analyst/briefing")
+        def morning_briefing(
+            refresh: str = "0", user: UserSession = Depends(analysts)
+        ) -> JSONResponse:
+            """Markets, our movers, currencies and coming results. No client or trade data."""
+            return _answer(lambda: briefing.get(user, refresh == "1"))
 
     return router
 
@@ -113,6 +128,12 @@ def _login_check(require_roles: Any, *roles: str) -> Callable[..., UserSession]:
     if not callable(check):
         raise ValueError("build_staff_router needs a working require_roles login check")
     return check
+
+
+def needs_csrf_header(request: Request) -> None:
+    """Another website cannot send this header, so it cannot act for a logged-in person."""
+    if request.headers.get("x-tejo-csrf") != "1":
+        raise HTTPException(403, "The X-Tejo-CSRF header is missing")
 
 
 def _answer(action: Callable[[], dict[str, Any]]) -> JSONResponse:

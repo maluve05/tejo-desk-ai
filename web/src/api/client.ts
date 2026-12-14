@@ -2,6 +2,9 @@
 // Identity comes from the HttpOnly session cookie; no user id or role is ever sent in a body.
 
 import type {
+  AuditVerify,
+  ComplianceRadar,
+  SecurityTelemetry,
   ApproveResponse,
   Briefing,
   ChatMessage,
@@ -133,6 +136,12 @@ export const api = {
 
   briefing: (refresh: boolean, signal?: AbortSignal) =>
     json<Briefing>("GET", `/api/analyst/briefing?refresh=${refresh ? 1 : 0}`, undefined, { signal }),
+
+  radar: (signal?: AbortSignal) =>
+    json<ComplianceRadar>("GET", "/api/compliance/radar", undefined, { signal }),
+  telemetry: (signal?: AbortSignal) =>
+    json<SecurityTelemetry>("GET", "/api/security/telemetry", undefined, { signal }),
+  auditVerify: () => json<AuditVerify>("GET", "/api/security/audit-verify"),
 
   /** Speaks one of this client's own bot messages, by id. Never free text. */
   async speak(messageId: string): Promise<{ audio: Blob; truncated: boolean }> {

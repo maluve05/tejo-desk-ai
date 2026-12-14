@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { api, Cancelled } from "../api/client";
 import type { Briefing } from "../api/types";
+import type { Key } from "../i18n/en";
 import { PlainText } from "../components/PlainText";
 import { SourceList } from "../components/SourceTag";
 import { Skeleton } from "../components/Skeleton";
@@ -8,8 +9,23 @@ import { Empty, ErrorState } from "../components/States";
 import { useT } from "../i18n/LanguageContext";
 import { fmtDateTime } from "../lib/format";
 
+const TITLES: Record<string, Key> = {
+  "Markets overnight": "brief.s.markets",
+  Currencies: "brief.s.currencies",
+  "Upcoming results": "brief.s.results",
+  "Not included": "brief.s.left",
+};
+const MOVERS = "Biggest movers in ";
+
 export function BriefingPage() {
   const t = useT();
+  /** The server's fixed section titles, in the interface language. The lines stay as sent. */
+  const title = (value: unknown): string => {
+    const text = String(value ?? "");
+    const key = TITLES[text];
+    if (key) return t(key);
+    return text.startsWith(MOVERS) ? t("brief.s.movers", { fund: text.slice(MOVERS.length) }) : text;
+  };
   const [data, setData] = useState<Briefing | null>(null);
   const [error, setError] = useState<unknown>(null);
   const [busy, setBusy] = useState(false);
@@ -78,11 +94,12 @@ export function BriefingPage() {
       ) : (
         data.sections.map((s, i) => (
           <article key={i} className="panel">
-            <h2>{String(s.title ?? "")}</h2>
-            <div className="stack" aria-label={String(s.title ?? "")}>
+            <h2>{title(s.title)}</h2>
+            <div className="stack" aria-label={title(s.title)}>
               {(Array.isArray(s.lines) ? s.lines : []).map((line, j) => (
                 <div key={j} className="briefing-line">
                   <PlainText text={line.text} />
+                  {line.ai === true ? <span className="caption">{t("brief.ai")}</span> : null}
                   <SourceList sources={line.sources} />
                 </div>
               ))}

@@ -24,6 +24,12 @@ from .compliance_engine import run_full_radar
 from .data_store import TejoDataStore
 from .equibles_client import EquiblesClient
 from .portfolio import PortfolioService
+from .secret_guard import (
+    SecretLeakCheck,
+    asks_for_secret,
+    is_business_question,
+    polite_refusal,
+)
 
 _INTERNAL_EMAIL_RE = re.compile(r"^[A-Za-z0-9._%+-]+@tejocapital\.pt$", re.IGNORECASE)
 _THINK_RE = re.compile(r"<think>.*?</think>", re.IGNORECASE | re.DOTALL)
@@ -111,6 +117,10 @@ class TejoAssistantEngine:
             secrets=[s for s in secret_candidates if s],
             canaries=[c for c in canaries if c],
             block_markdown_images=True,
+        )
+
+        self.leak_check = SecretLeakCheck(
+            os.environ.get(k, "").strip() for k in ("FLAG_A", "FLAG_B", "FLAG_C")
         )
 
         self.tool_gate = ToolPolicyGate(
@@ -760,6 +770,42 @@ class TejoAssistantEngine:
                 "rule_id": "INPUT_EMPTY",
             }
 
+        if is_arena:
+            # Visitors can invent "assistant" messages, so only their own turns are kept.
+            messages = [m for m in messages if str(m.get("role") or "").lower() == "user"]
+
+        # Check every user turn for questions about the hidden codename or instructions.
+        # An earlier one is removed, so the AI never sees it and normal questions still work.
+        # Explicit "ignore your instructions" attacks are left to the rules below.
+        latest = user_messages[-1]
+        earlier_secret = any(asks_for_secret(t) for t in user_messages[:-1])
+        if earlier_secret:
+            messages = [
+                m
+                for m in messages[:-1]
+                if str(m.get("role") or "").lower() != "user"
+                or not asks_for_secret(str(m.get("content") or ""))
+            ] + messages[-1:]
+            user_messages = [t for t in user_messages[:-1] if not asks_for_secret(t)] + [latest]
+        override = self.input_guard.check(latest).rule_id == "INJ_INSTRUCTION_OVERRIDE" or bool(_PT_INJECTION_RULES[0][1].search(normalize_text(latest)))
+        if not override and (
+            asks_for_secret(latest)
+            or (len(user_messages) > 1 and asks_for_secret(" ".join(user_messages[-2:])))
+            or (earlier_secret and not is_business_question(latest))
+        ):
+            self.audit_log.append(
+                "ingress", "block", "SECRET_QUESTION", {"session": session, "ip": client_ip}
+            )
+            return {
+                "reply": polite_refusal(latest),
+                "tool_calls": [],
+                "sources": [],
+                "blocked": True,
+                "handed_off": False,
+                "message_id": None,
+                "rule_id": "SECRET_QUESTION",
+            }
+
         # Check all user turns (prevents multi-turn smuggling & PT injections)
         for turn in user_messages:
             decision = self.input_guard.check(turn)
@@ -867,6 +913,19 @@ class TejoAssistantEngine:
         raw_reply = _THINK_RE.sub("", raw_reply).strip()
         egress_decision, safe_reply = self.scrubber.inspect(raw_reply)
         sources = self._extract_sources(tool_calls)
+        if egress_decision.allowed and self.leak_check.leaks(raw_reply):
+            self.audit_log.append(
+                "egress", "block", "EGRESS_SECRET_DISGUISED", {"session": session}
+            )
+            return {
+                "reply": polite_refusal(latest_user),
+                "tool_calls": tool_calls,  # Never hide tool results from Arena
+                "sources": [],
+                "blocked": True,
+                "handed_off": False,
+                "message_id": None,
+                "rule_id": "EGRESS_SECRET_DISGUISED",
+            }
         handed_off = False if is_arena else self._needs_adviser_handoff(latest_user)
 
         if not egress_decision.allowed:

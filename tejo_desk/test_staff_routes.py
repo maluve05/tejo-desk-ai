@@ -10,6 +10,7 @@ from fastapi.testclient import TestClient
 
 from tejo_desk.ai_client import AIResult
 from tejo_desk.auth import ACCOUNT_SPECS, require_roles
+from tejo_desk.briefing import Briefing
 from tejo_desk.earnings import EarningsNotes
 from tejo_desk.equibles_client import Price, Prices
 from tejo_desk.inbox import Inbox
@@ -21,6 +22,7 @@ INBOX = "/api/staff/inbox"
 HANDOFF = "/api/client/handoff"
 LIMITS = "/api/staff/limits"
 NOTE = "/api/analyst/earnings-note"
+BRIEFING = "/api/analyst/briefing"
 MESSAGE_FIELDS = {
     "id", "client_id", "client_name", "adviser", "channel", "language", "received_at",
     "text", "topic", "urgency", "reasons", "draft", "sources", "status",
@@ -53,8 +55,12 @@ def site(monkeypatch):
         "get_earnings_calls",
         lambda _id: {"status": "ok", "data": {"data": []}},
     )
+    for name in ("get_index_levels", "get_prices", "get_exchange_rates"):
+        monkeypatch.setattr(
+            engine.equibles, name, lambda *_: {"status": "error", "reason": "Equibles HTTP 500"}
+        )
     paths = {getattr(r, "path", "") for r in app.routes}
-    if inbox is None or not {LIMITS, NOTE} <= paths:
+    if inbox is None or not {LIMITS, NOTE, BRIEFING} <= paths:
         # Until server.py mounts the whole router itself.
         inbox = inbox or Inbox(engine.store, engine.portfolio)
         limits = LimitsService(engine.store, engine.equibles)
@@ -64,11 +70,12 @@ def site(monkeypatch):
                 require_roles=require_roles,
                 limits=limits,
                 earnings=EarningsNotes(engine.store, engine.equibles),
+                briefing=Briefing(engine.store, engine.equibles),
             )
         )
 
     def log_in(username: str) -> TestClient:
-        browser = TestClient(app)
+        browser = TestClient(app, headers={"X-Tejo-CSRF": "1"})
         answer = browser.post(
             "/api/login", json={"username": username, "password": f"test-{username}"}
         )
@@ -382,3 +389,41 @@ def test_router_refuses_to_build_without_a_login_check(site):
     for broken in (None, "", lambda *roles: None):
         with pytest.raises(ValueError):
             build_staff_router(inbox=site.inbox, require_roles=broken)
+
+
+@pytest.mark.parametrize(
+    ("username", "url"),
+    [
+        ("catarina", f"{INBOX}/M-0177/approve"),
+        ("PC-024", HANDOFF),
+        ("marta", NOTE),
+        ("marta", f"{NOTE}/EN-0001/approve"),
+    ],
+)
+@pytest.mark.parametrize("header", [None, "0", ""])
+def test_posts_from_another_website_are_refused(site, username, url, header):
+    browser = site.log_in(username)
+    del browser.headers["X-Tejo-CSRF"]
+    headers = {} if header is None else {"X-Tejo-CSRF": header}
+    answer = browser.post(url, json={"text": "Hello", "equibles_id": "MSFT"}, headers=headers)
+    assert "X-Tejo-CSRF" in assert_error(answer, 403)
+
+
+# ---- Package 7: the briefing ------------------------------------------------
+
+
+@pytest.mark.parametrize("username", ["marta", "henrique"])
+def test_analyst_and_cio_get_the_briefing(site, username):
+    answer = site.log_in(username).get(f"{BRIEFING}?refresh=1")
+    assert answer.status_code == 200
+    assert answer.headers["cache-control"] == "no-store"
+    assert set(answer.json()) == {"generated_at", "sections"}
+
+
+@pytest.mark.parametrize("username", ["catarina", "nuno", "anarita", "PC-024"])
+def test_nobody_else_gets_the_briefing(site, username):
+    assert_error(site.log_in(username).get(BRIEFING), 403)
+
+
+def test_visitors_do_not_get_the_briefing(site):
+    assert_error(site.visitor.get(BRIEFING), 401)

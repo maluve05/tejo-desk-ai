@@ -409,6 +409,7 @@ def said(text, quote):
          "Capital expenditures were $45 billion, including higher memory costs."),
         ("Sales increased.", "Operating costs as a share of sales increased."),
         ("Sales increased.", "Costs, which include the cost of sales, increased."),
+        ("Sales increased.", "Our operating costs as a share of sales increased."),
         ("Revenue fell.", "Cost of revenue fell in the quarter."),
         ("Margins increased.", "Higher wage costs reduced margins in the quarter."),
         ("Sales increased.", "Sales were stable against a higher base last year."),
@@ -433,6 +434,8 @@ def said(text, quote):
         ("Margins improved in Poland.", "Margins in Poland failed to improve."),
         ("Volumes grew in Poland.", "Volumes in Poland never grew like this."),
         ("Costs will not increase.", "Margins will not improve, but costs will increase."),
+        ("There was no increase in costs.", "Costs increased, with no effect on our margins."),
+        ("The outlook for Spain is confirmed.", "The outlook for Spain is not confirmed."),
         # more than the quote says
         ("Transport costs increased.", "We expect transport costs increased by fuel prices."),
         ("Margins improved.", "Margins could have improved with more volume."),

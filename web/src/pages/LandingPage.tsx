@@ -1,8 +1,7 @@
 import { useRef } from "react";
+import { DotMap } from "../components/DotMap";
 import { ErrorBoundary } from "../components/ErrorBoundary";
-import { HeroWave } from "../components/HeroWave";
 import { Logo } from "../components/Logo";
-import { OrbField } from "../components/OrbField";
 import { QuestionStepper } from "../components/QuestionStepper";
 import { useLang } from "../i18n/LanguageContext";
 import type { KnownPage } from "../router";
@@ -11,6 +10,7 @@ import type { KnownPage } from "../router";
 export function LandingPage({ signedIn, firstPage }: { signedIn: boolean; firstPage?: KnownPage }) {
   const { t, locale } = useLang();
   const heroRef = useRef<HTMLElement>(null);
+  const visualRef = useRef<HTMLDivElement>(null);
   // The only figures on the page; each is in the company profile of the case pack (L22).
   // en-GB writes "€420m"; the house style is "€420M", so English uses the en-IE compact form (also euro-first).
   const aum = new Intl.NumberFormat(locale === "en-GB" ? "en-IE" : locale, {
@@ -24,6 +24,9 @@ export function LandingPage({ signedIn, firstPage }: { signedIn: boolean; firstP
   return (
     <main className="landing" id="main">
       <section className="hero" aria-labelledby="hero-title" ref={heroRef}>
+        <ErrorBoundary resetKey="map" fallback={null}>
+          <DotMap host={heroRef} visual={visualRef} />
+        </ErrorBoundary>
         <div className="hero__inner">
           <div className="hero__text">
             <Logo size={48} />
@@ -53,12 +56,7 @@ export function LandingPage({ signedIn, firstPage }: { signedIn: boolean; firstP
               </a>
             </div>
           </div>
-          <div className="hero__visual">
-            <HeroWave />
-            <ErrorBoundary resetKey="orbs" fallback={null}>
-              <OrbField host={heroRef} />
-            </ErrorBoundary>
-          </div>
+          <div className="hero__visual" ref={visualRef} />
         </div>
       </section>
 

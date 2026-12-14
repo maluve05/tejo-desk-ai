@@ -105,6 +105,8 @@ export interface FundLimit {
   fund: string;
   name: string;
   price_date: string;
+  /** "pack_prices_only" means Equibles gave no price at all. */
+  price_status?: string;
   market_value_eur: number;
   pack_value_eur: number;
   difference_pct: number;
@@ -158,6 +160,8 @@ export type EarningsNote = EarningsNoteDraft | EarningsNoteUnavailable;
 
 export interface BriefingLine {
   text: string;
+  /** True on a sentence the AI wrote: it has no sources. */
+  ai?: boolean;
   sources: Source[];
 }
 
@@ -174,4 +178,125 @@ export interface Briefing {
 export interface Transcript {
   text: string;
   language: string;
+}
+
+/* ---------- Compliance (GET /api/compliance/radar) ---------- */
+
+export interface ComplianceSummary {
+  ucits_breaches: number;
+  personal_trade_violations: number;
+  overbilled_clients: number;
+  annual_fee_excess_eur: number;
+  concentrated_unitholders_gt_10pct: number;
+  unanswered_client_messages: number;
+}
+
+export interface ComplianceBreach {
+  fund: string;
+  rule: string;
+  severity: string;
+  detail: string;
+  source: string;
+}
+
+export interface TradeViolation {
+  trade_id: string;
+  trade_date: string;
+  employee: string;
+  role: string;
+  side: string;
+  ticker: string;
+  value_eur: number;
+  approved_by: string;
+  violations: string[];
+  severity: string;
+}
+
+export interface FeeDiscrepancy {
+  client_id: string;
+  name: string;
+  adviser: string;
+  value_eur: number;
+  contracted_fee_pct: number;
+  charged_fee_pct: number;
+  annual_excess_eur: number;
+}
+
+export interface ConcentratedHolder {
+  fund: string;
+  unitholder_id: string;
+  name: string;
+  type: string;
+  share_of_fund_pct: number;
+  value_eur_30nov: number;
+  notes: string;
+  exceeds_10pct_gate: boolean;
+}
+
+export interface UnansweredMessage {
+  msg_id: string;
+  received_at: string;
+  client_id: string;
+  client_name: string;
+  channel: string;
+  text: string;
+}
+
+export interface ComplianceRadar {
+  as_of: string;
+  summary: ComplianceSummary;
+  ucits: { title: string; breaches: ComplianceBreach[]; source: string };
+  personal_trades: {
+    title: string;
+    total_trades_checked: number;
+    violations: TradeViolation[];
+    source: string;
+  };
+  client_fees: {
+    title: string;
+    clients_audited: number;
+    overbilled_count: number;
+    total_annual_excess_eur: number;
+    overbilled_clients: FeeDiscrepancy[];
+    source: string;
+  };
+  redemption_and_service: {
+    title: string;
+    concentrated_unitholders: ConcentratedHolder[];
+    total_messages: number;
+    inbound_messages: number;
+    unanswered_inbound_count: number;
+    unanswered_by_adviser: Record<string, number>;
+    sample_unanswered: UnansweredMessage[];
+    source: string;
+  };
+}
+
+/* ---------- Security (telemetry and audit check) ---------- */
+
+export interface SecurityEvent {
+  index: number;
+  timestamp: number;
+  event_type: string;
+  decision: string;
+  rule_id: string;
+  entry_hash: string;
+}
+
+export interface SecurityTelemetry {
+  total_requests: number;
+  allowed_count: number;
+  blocked_count: number;
+  fallback_count: number;
+  by_rule: Record<string, number>;
+  audit_chain_valid: boolean;
+  head_hash: string;
+  recent: SecurityEvent[];
+}
+
+export interface AuditVerify {
+  valid: boolean;
+  count: number;
+  broken_index: number | null;
+  head_hash: string;
 }

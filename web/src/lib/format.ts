@@ -42,3 +42,6 @@ export function fmtClock(iso: unknown): string {
   const d = dateOf(iso);
   return d ? clock.format(d) : "";
 }
+/** Seconds since 1970 (the security log), shown as a full local date and time. */
+export const fmtSeconds = (n: unknown) =>
+  isNum(n) ? new Date(n * 1000).toLocaleString(locale, { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", second: "2-digit" }) : "";

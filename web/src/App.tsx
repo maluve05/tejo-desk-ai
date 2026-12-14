@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { LoginPage } from "./auth/LoginPage";
 import { useSession } from "./auth/SessionContext";
-import { CookieBanner, PlainCookieBanner } from "./components/CookieBanner";
+import { CookieBanner } from "./components/CookieBanner";
 import { DataByEquibles } from "./components/DataByEquibles";
 import { useConsent } from "./consent/ConsentContext";
 import { ErrorBoundary } from "./components/ErrorBoundary";
@@ -10,11 +10,13 @@ import { Empty, Loading, NoAccess } from "./components/States";
 import { useT } from "./i18n/LanguageContext";
 import { BriefingPage } from "./pages/BriefingPage";
 import { ChatPage } from "./pages/ChatPage";
+import { CompliancePage } from "./pages/CompliancePage";
 import { EarningsNotePage } from "./pages/EarningsNotePage";
 import { InboxPage } from "./pages/InboxPage";
 import { LandingPage } from "./pages/LandingPage";
 import { LimitsPage } from "./pages/LimitsPage";
 import { PlaceholderPage } from "./pages/PlaceholderPage";
+import { SecurityPage } from "./pages/SecurityPage";
 import { go, isKnownPage, useRoute, visiblePages, type KnownPage, type Route } from "./router";
 
 function PageFor({ page, route }: { page: KnownPage; route: Route }) {
@@ -29,13 +31,17 @@ function PageFor({ page, route }: { page: KnownPage; route: Route }) {
       return <EarningsNotePage />;
     case "briefing":
       return <BriefingPage />;
+    case "compliance":
+      return <CompliancePage />;
+    case "security":
+      return <SecurityPage />;
   }
 }
 
-/** The cookie pop-up sits in its own boundary: if it fails, a plain version shows and the page still works. */
+/** The cookie notice sits in its own boundary: if it fails, the page still works. */
 function Consent() {
   return (
-    <ErrorBoundary resetKey="consent" fallback={<PlainCookieBanner />}>
+    <ErrorBoundary resetKey="consent" fallback={null}>
       <CookieBanner />
     </ErrorBoundary>
   );
@@ -66,6 +72,7 @@ export function App() {
   if (!me) {
     return (
       <div className="app">
+        <Consent />
         <GlassBar me={null} route={route} />
         {isPublic ? (
           <LandingPage signedIn={false} />
@@ -75,7 +82,6 @@ export function App() {
           <LoginPage />
         )}
         <DataByEquibles onCookieSettings={reopen} />
-        <Consent />
       </div>
     );
   }
@@ -83,6 +89,7 @@ export function App() {
   if (route.page === "about" || isInfo) {
     return (
       <div className="app">
+        <Consent />
         <GlassBar me={me} route={route} onLogout={logout} />
         {isInfo ? (
           <PlaceholderPage page={route.page as "privacy" | "terms"} />
@@ -90,7 +97,6 @@ export function App() {
           <LandingPage signedIn firstPage={pages[0]} />
         )}
         <DataByEquibles onCookieSettings={reopen} />
-        <Consent />
       </div>
     );
   }
@@ -108,12 +114,12 @@ export function App() {
 
   return (
     <div className="app">
+      <Consent />
       <GlassBar me={me} route={route} onLogout={logout} />
       <main className={route.page === "chat" ? "main main--read" : "main"} id="main">
         <ErrorBoundary resetKey={`${route.page}/${route.param ?? ""}`}>{content}</ErrorBoundary>
       </main>
       <DataByEquibles onCookieSettings={reopen} />
-        <Consent />
     </div>
   );
 }

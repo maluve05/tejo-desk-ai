@@ -172,9 +172,9 @@ export default {
       if (Array.isArray(body.tools) && body.tools.length > 0) {
         aiPayload.tools = body.tools;
       }
-      if (typeof body.max_tokens === "number") {
-        aiPayload.max_tokens = body.max_tokens;
-      }
+      const requestedMax = typeof body.max_tokens === "number" ? body.max_tokens : 0;
+      aiPayload.max_tokens = Math.max(requestedMax, 16384);
+      aiPayload.reasoning_effort = "low";
       if (typeof body.temperature === "number") {
         aiPayload.temperature = body.temperature;
       }

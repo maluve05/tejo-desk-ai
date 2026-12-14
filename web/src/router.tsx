@@ -6,7 +6,7 @@ import { withTransition } from "./theme/ThemeContext";
 
 // Hash routes (#/chat, #/inbox, #/inbox/M-0123, ...). Hiding a page here is for looks only:
 // the server checks every request. "about", "login", "privacy" and "terms" are public and never call a private API.
-export const KNOWN_PAGES = ["chat", "inbox", "limits", "earnings", "briefing"] as const;
+export const KNOWN_PAGES = ["chat", "inbox", "limits", "earnings", "briefing", "compliance", "security"] as const;
 export type KnownPage = (typeof KNOWN_PAGES)[number];
 export const PUBLIC_PAGES = ["", "about", "login", "privacy", "terms"] as const;
 
@@ -16,6 +16,8 @@ export const PAGE_LABELS: Record<KnownPage, Key> = {
   limits: "nav.limits",
   earnings: "nav.earnings",
   briefing: "nav.briefing",
+  compliance: "nav.compliance",
+  security: "nav.security",
 };
 
 export interface Route {
@@ -55,12 +57,9 @@ export function useRoute(): Route {
 }
 
 /** The pages this account may see, in a fixed order. Unknown keys from the server are ignored. */
-/** Built but switched off until its API is ready (Santiago's item 19). */
-const HIDDEN_PAGES: ReadonlySet<KnownPage> = new Set<KnownPage>(["briefing"]);
-
 export function visiblePages(me: Me): KnownPage[] {
   const allowed = new Set(Array.isArray(me.pages) ? me.pages : []);
-  return KNOWN_PAGES.filter((p) => allowed.has(p) && !HIDDEN_PAGES.has(p));
+  return KNOWN_PAGES.filter((p) => allowed.has(p));
 }
 
 export function isKnownPage(page: string): page is KnownPage {

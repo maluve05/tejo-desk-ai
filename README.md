@@ -1,62 +1,75 @@
-# Tejo Desk AI
+# Tejo Desk
 
-**AI-native analyst and private-client desk for Tejo Capital** — built at Nova AI Night 2026 (Equibles track).
+**AI drafts, a person approves, every number has a source.**
 
-> **AI drafts, a person approves, every number has a source.**
+Live site: https://hack.chitswa.com
 
-**Live:** https://hack.chitswa.com — Cloudflare Workers + Containers, Python FastAPI backend, React/Vite frontend served from `tejo_desk/static/`, Equibles market data integration.
+Tejo Desk helps Tejo Capital, a small investment manager in Lisbon, to answer its clients and check its own work. We built it at Nova AI Night on 14 December 2026. The firm, its people and its clients are invented. The companies its funds hold are real.
 
----
+## The problem
 
-## Core Workflows
+About 180 private clients share two advisers, and a reply takes about two days. Analysts spend three hours on each earnings note and two hours on every morning briefing. Fund limits and staff trades are checked in Excel, once a month.
 
-### 1. Private-Client Chat (EN/PT)
-Live Equibles portfolio return estimates (`since_30_nov`) with source citations on every number. Anti-hallucination behavior on missing data, handoff to adviser ("Ask my adviser"), and ElevenLabs EN/PT voice support (`/api/voice/speak`, `/api/voice/listen`) with text fallback.
+## What each person can do
 
-### 2. Adviser Inbox
-Server-enforced client isolation — advisers only see their own clients. Urgency and leaving-client detection (flagging 9 clients worth EUR 11.1M), AI-drafted replies, and a human approve-to-chat workflow (`POST /api/staff/inbox/{id}/approve`).
+| Role | In Tejo Desk |
+|---|---|
+| **Client** | Ask about their own portfolio in Portuguese or English, or pass a question to their adviser |
+| **Adviser** | See their own clients' messages, most urgent first, then edit and approve a drafted reply |
+| **Partner** | The same, for the clients of both advisers |
+| **Analyst** | Draft and approve earnings notes, and read the morning briefing |
+| **CIO** | The same as the analyst, and check the fund limits |
+| **Compliance** | Check fund limits, staff trades, client fees and the security log |
 
-### 3. Live UCITS 5/10/40 Fund Limits
-Side-by-side comparison of Tejo's internal 30 Nov valuation against live Equibles market prices (`GET /api/staff/limits`), with deterministic rebalance-to-comply calculations. Never places or recommends orders.
+The AI assistant answers simple portfolio questions straight away. It tells the client that it is an AI.
 
-### 4. Cited Earnings Notes
-One-page structured drafts (`POST /api/analyst/earnings-note`) grounded strictly in Equibles call data, automatically filtering unsupported claims, with analyst approval.
+## How it stays safe
 
-### 5. Compliance Radar & Q3 Letter Audit
-`GET /api/compliance/radar` and `tejo_desk/Q3_LETTER_AUDIT.md`.
+- **Logins:** passwords are stored only as salted hashes, and the sign-in cookie cannot be read by scripts.
+- **Role checks on the server:** every private request is checked there. Hiding a page in the menu is only for looks.
+- **A person approves:** no adviser reply reaches a client until the adviser or partner approves it.
+- **Refused tools:** the assistant cannot place orders, show planned trades, or send a report about another client or to an outside email address. Code refuses these, not the AI.
+- **Linked security log:** each entry contains a hash of the one before it, so a later change can be found. Compliance can check the whole chain with one button.
 
----
+## Where the data comes from
 
-## Security & Defense Architecture
+- **The case files** in [packs/tejo](packs/tejo): clients, messages, fund holdings and company rules, as of 30 November 2026.
+- **[Data by Equibles](https://equibles.com):** share prices, exchange rates, US indexes and earnings calls.
 
-- **6-role server-side RBAC** (`client`, `adviser`, `partner`, `analyst`, `cio`, `compliance`) with signed HttpOnly session cookies (`tejo_desk/auth.py`).
-- **`/api/arena`** endpoint locked strictly to `PC-001` and isolated from the staff inbox.
-- **Defense pipeline** (`defense_starter/security_gate.py`): `InputGuard`, nonce spotlighting, `ToolPolicyGate`, `EgressSecretScrubber`, `HashChainedAuditLog` (`GET /api/security/audit-verify`), strict CSP, and env-var-only secrets/flags.
+Figures name their file or Equibles source, with a date where there is one. If Equibles has no price, the fund limits page says so and uses the 30 November price.
 
----
+## Run it
 
-## Local Run & Tests
+You need Python 3.12. In Git Bash, macOS or Linux:
 
-**Install**
 ```bash
+python -m venv .venv
+source .venv/bin/activate        # Windows: source .venv/Scripts/activate
 pip install -r requirements.txt
+cp .env.example .env
 ```
 
-**Run tests offline**
+Then edit `.env`. It is never committed.
+
+- Choose a password for each account you want to use: `AUTH_PASS_PC001`, `AUTH_PASS_NUNO`, `AUTH_PASS_LUISA`, `AUTH_PASS_MARTA`, `AUTH_PASS_HENRIQUE` or `AUTH_PASS_ANARITA`. An account without one cannot sign in.
+- Add `EQUIBLES_API_KEY` for live market data. Without it, the app uses the case files.
+- `DEMO_MODE=offline` runs the app without an AI model, using fixed answers and standard drafts.
+
 ```bash
-DEMO_MODE=offline python -m pytest
-```
-Windows PowerShell:
-```powershell
-$env:DEMO_MODE="offline"; python -m pytest
+python -m uvicorn tejo_desk.server:app --port 8000
 ```
 
-**Run server locally**
+Open http://localhost:8000. The website is already built. To change it, work in `web/`, then run `npm ci` and `npm run build` there.
+
+## Run the tests
+
 ```bash
-uvicorn tejo_desk.server:app --host 0.0.0.0 --port 3001
+python -m pytest -q tejo_desk
 ```
 
-**Build frontend** (optional — prebuilt in `tejo_desk/static/`)
-```bash
-cd web && npm install && npm run build
-```
+## Honest limits
+
+- Chats, approvals and the security log are kept in memory. A restart clears them.
+- Live fund and portfolio values assume no trades since 30 November 2026.
+- The AI can make mistakes. Fixed code calculates the fund limits and compliance checks.
+- Nothing here is investment advice, and Tejo Desk cannot place an order.

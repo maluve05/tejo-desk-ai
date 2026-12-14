@@ -6,8 +6,7 @@
   "scripts": {
     "dev": "vite",
     "build": "tsc -b && vite build",
-    "check:dist": "node scripts/check-dist.mjs",
-    "test:orbs": "node --experimental-strip-types --no-warnings scripts/test-orb-physics.mjs"
+    "check:dist": "node scripts/check-dist.mjs"
   },
   "dependencies": {
     "react": "19.3.1",

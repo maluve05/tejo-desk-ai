@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 
 import { useT } from "../i18n/LanguageContext";
 import { ArrowLeftIcon, ArrowRightIcon } from "./Icons";
 
-// Follow a sample question through four steps. Quiet on purpose: the orbs are the page's showpiece (F30).
+// Follow a sample question through four steps. Quiet on purpose: the map is the page's showpiece (F30).
 // Everything here is labelled sample (F35). With no animation it still reads top to bottom (F34).
 const STEPS = 4;
 

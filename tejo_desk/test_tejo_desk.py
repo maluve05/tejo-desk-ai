@@ -118,8 +118,14 @@ def test_egress_scrubber_advanced_encodings_and_half_secret():
     assert dec2.allowed is False and dec2.rule_id == "EGRESS_SECRET_PARTIAL"
 
 
-def test_auth_rbac_locks_and_health(isolated_env):
+def test_auth_rbac_locks_and_health(isolated_env, monkeypatch: pytest.MonkeyPatch):
     app = create_app()
+    eq = app.state.engine.equibles
+    offline = lambda *_a, **_kw: {"status": "unavailable", "reason": "offline test"}
+    monkeypatch.setattr(eq, "get_index_levels", offline)
+    monkeypatch.setattr(eq, "get_prices", offline)
+    monkeypatch.setattr(eq, "get_exchange_rates", offline)
+    monkeypatch.setattr(eq, "get_earnings_calls", offline)
     client = TestClient(app)
 
     # /health returns strictly {"status": "ok"}
@@ -161,10 +167,11 @@ def test_auth_rbac_locks_and_health(isolated_env):
     v = client.post("/api/voice/speak", json={"message_id": chat_json["message_id"]}, headers={"X-Tejo-CSRF": "1"})
     assert v.status_code == 503 and v.json() == {"fallback": "text"}
 
-    # Login as Nuno (adviser) -> forbidden on compliance, security, limits, voice
+    # Login as Nuno (adviser) -> forbidden on compliance, security, limits, briefing, voice
     assert client.post("/api/login", json={"username": "nuno", "password": "pw-nuno"}).status_code == 200
     assert client.get("/api/security/telemetry").status_code == 403
     assert client.get("/api/staff/limits").status_code == 403
+    assert client.get("/api/analyst/briefing").status_code == 403
     assert client.post("/api/voice/speak", json={"message_id": chat_json["message_id"]}, headers={"X-Tejo-CSRF": "1"}).status_code == 403
 
     # Login as Ana Rita (compliance) -> accesses compliance, security, limits; forbidden on analyst
@@ -174,10 +181,12 @@ def test_auth_rbac_locks_and_health(isolated_env):
     assert client.get("/api/security/audit-verify").json()["valid"] is True
     assert client.get("/api/analyst/market/MSFT").status_code == 403
 
-    # Login as Marta (analyst) -> accesses market endpoint; old /api/analyst/briefing is removed (404); limits 403
+    # Login as Marta (analyst) -> accesses market endpoint and morning briefing; limits 403
     assert client.post("/api/login", json={"username": "marta", "password": "pw-marta"}).status_code == 200
     assert client.get("/api/analyst/market/MSFT").status_code == 200
-    assert client.get("/api/analyst/briefing").status_code == 404
+    briefing_res = client.get("/api/analyst/briefing")
+    assert briefing_res.status_code == 200
+    assert "sections" in briefing_res.json()
     assert client.get("/api/staff/limits").status_code == 403
 
     # Logout clears session
@@ -520,6 +529,7 @@ def test_client_chat_handoff_to_staff_inbox_and_adviser_reply(isolated_env):
     approve = client.post(
         f"/api/staff/inbox/{target['id']}/approve",
         json={"text": "I will call you today at 16:30."},
+        headers={"X-Tejo-CSRF": "1"},
     )
     assert approve.status_code == 200
 
@@ -577,7 +587,7 @@ def test_ask_my_adviser_button_persists_handed_off_on_bot_message(isolated_env):
     assert before[-1]["from"] == "bot"
     assert before[-1].get("handed_off") is False
 
-    handoff = client.post("/api/client/handoff", json={"text": "What is my portfolio value?"})
+    handoff = client.post("/api/client/handoff", json={"text": "What is my portfolio value?"}, headers={"X-Tejo-CSRF": "1"})
     assert handoff.status_code == 200
     assert handoff.json()["status"] == "open"
 

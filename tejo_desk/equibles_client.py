@@ -303,6 +303,18 @@ class EquiblesClient:
         path = f"/stocks/{self._encoded(equibles_id)}/financial-statements/income"
         return self._get_json(path, f"Equibles /v1{path}")
 
+    # ---- raw answers for the morning briefing ----------------------------
+
+    def get_index_levels(self) -> dict[str, Any]:
+        return self._get_json("/indexes/levels", "Equibles /v1/indexes/levels")
+
+    def get_exchange_rates(self, base: str, quote: str, start: str) -> dict[str, Any]:
+        """Daily rates since a date, newest day included even if it is not over."""
+        if not (_CURRENCY_RE.fullmatch(base) and _CURRENCY_RE.fullmatch(quote) and _day(start)):
+            return {"status": "error", "reason": "Not a valid currency pair or date"}
+        path = f"/forex/{base}{quote}/prices"
+        return self._get_json(f"{path}?startDate={_day(start)}", f"Equibles /v1{path}")
+
     def _encoded(self, equibles_id: str) -> str:
         return urllib.parse.quote(self.validate_id(equibles_id), safe=":")
 

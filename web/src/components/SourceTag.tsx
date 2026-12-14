@@ -18,7 +18,7 @@ export function SourceTag({ source }: { source: Source | null | undefined }) {
       ) : (
         <span className="source__kind">{t("src.pack")}</span>
       )}
-      <span>{String(source.label ?? "")}</span>
+      <span>{String(source.label ?? "").replace(/^Equibles /, "")}</span>
       {source.date ? <span className="muted">· {String(source.date)}</span> : null}
     </span>
   );
